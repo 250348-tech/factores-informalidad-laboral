@@ -1,0 +1,183 @@
+<<dd_version: 2>>
+
+# DETERMINANTES DE LA INFORMALIDAD LABORAL EN CUSCO (2024) Y PRONÓSTICO MACROECONÓMICO (2025–2026)
+
+**Autor:** Arce Sencia Alvaro (Código: 250348) 
+**Autor:** Almiron Ayma Luis Alberto (Código: 251145) 	
+**Institución:** Universidad Nacional de San Antonio Abad del Cusco (UNSAAC) — Facultad de Economía  
+**Curso:** Análisis de Datos Económicos | **Docente:** Olga Vargas Zapata  
+**Ubicación y Fecha:** Cusco, Perú — Noviembre de 2026  
+
+---
+
+<<dd_do:quietly>>
+version 16
+clear all
+set more off
+capture mkdir "datos_clean"
+capture mkdir "reportes"
+<</dd_do>>
+
+## Resumen Ejecutivo
+
+Este reporte reproducible integra el análisis microeconométrico de corte transversal de la informalidad laboral en el departamento de Cusco (**ENAHO 2024**, INEI) con el modelado dinámico de series de tiempo y pronósticos (**EPEN 2022–2025**, INEI), contrastados frente a las proyecciones macroeconómicas del **Banco Central de Reserva del Perú (BCRP)** y el **Ministerio de Economía y Finanzas (MEF)**. Todo el flujo de depuración, estimación, validación fuera de muestra (*backtesting*) y generación gráfica se compila automáticamente desde **Stata 16**.
+
+---
+
+## 1. Unidad I: Depuración de Microdatos y Diseño Muestral Complejo (ENAHO 2024)
+
+Se fusionan horizontalmente (`merge 1:1`) los módulos **200** (características sociodemográficas), **300** (educación) y **500** (empleo e ingresos) de la ENAHO 2024, delimitando la muestra a la Población Económicamente Activa Ocupada (**PEAO**, 14 años a más) residente habitual en el departamento de Cusco (`ubigeo` = `"08"`).
+
+<<dd_do:nocommands>>
+quietly do "scripts/01_depuracion_enaho2024_cusco.do"
+
+use "datos_clean/enaho2024_cusco_peao_clean.dta", clear
+svyset conglome [pweight = fac500a], strata(estrato) singleunit(centered)
+svydescribe
+svy: tabulate informal, count cell format(%12.2f)
+<</dd_do>>
+
+**Hallazgo estructural (Unidad I):** La muestra depurada consta de **2,243 observaciones** (189 conglomerados en 6 estratos) que expanden a una PEAO departamental de **780,983.45 trabajadores**, registrando una tasa de informalidad laboral del **85.48 %** (667,597.57 trabajadores informales frente a 113,385.88 formales).
+
+---
+
+## 2. Unidad II: Análisis Estadístico Ponderado y Modelado Econométrico (MLP y Logit)
+
+### 2.1. Estadísticas descriptivas ponderadas y brechas por dominio
+
+<<dd_do:nocommands>>
+capture confirm file "scripts/02_analisis_entregable2_cusco.do"
+if _rc == 0 {
+    quietly do "scripts/02_analisis_entregable2_cusco.do"
+}
+
+use "datos_clean/enaho2024_cusco_peao_clean.dta", clear
+svyset conglome [pweight = fac500a], strata(estrato) singleunit(centered)
+
+display "=== MEDIAS Y PROPORCIONES PONDERADAS EN LA PEAO DE CUSCO (2024) ==="
+svy: mean informal edad mujer educ_secundaria educ_sup_no_univ educ_sup_univ urbano casado
+
+display "=== INCIDENCIA DE INFORMALIDAD POR ÁREA DE RESIDENCIA Y NIVEL EDUCATIVO ==="
+svy: tabulate urbano informal, row se ci format(%6.4f)
+svy: tabulate educ_sup_univ informal, row se ci format(%6.4f)
+<</dd_do>>
+
+### 2.2. Estimación del Modelo Lineal de Probabilidad (MLP), Semielasticidades y Contraste Logit
+
+<<dd_do:nocommands>>
+display "=== MODELO LINEAL DE PROBABILIDAD (SVY: REGRESS) ==="
+svy: regress informal edad edad2 mujer educ_secundaria educ_sup_no_univ educ_sup_univ urbano casado
+
+display "=== SEMIELASTICIDADES PROMEDIO (ey/dx) ==="
+margins, eydx(edad mujer educ_secundaria educ_sup_no_univ educ_sup_univ urbano casado)
+
+display "=== VALIDACIÓN DE ROBUSTEZ NO LINEAL (SVY: LOGIT Y EFECTOS MARGINALES) ==="
+quietly svy: logit informal edad edad2 mujer educ_secundaria educ_sup_no_univ educ_sup_univ urbano casado
+margins, dydx(edad mujer educ_secundaria educ_sup_no_univ educ_sup_univ urbano casado)
+<</dd_do>>
+
+<<dd_do:quietly>>
+svy: regress informal edad edad2 mujer educ_secundaria educ_sup_no_univ educ_sup_univ urbano casado
+matrix B = r(table)
+preserve
+clear
+set obs 6
+gen str32 var = ""
+gen coef = .
+gen low  = .
+gen high = .
+gen orden = _n
+
+replace var = "Mujer (vs. Hombre)"              in 1
+replace coef = B[1,3] in 1
+replace low  = B[5,3] in 1
+replace high = B[6,3] in 1
+
+replace var = "Secundaria (vs. Primaria)"       in 2
+replace coef = B[1,4] in 2
+replace low  = B[5,4] in 2
+replace high = B[6,4] in 2
+
+replace var = "Sup. no univ. (vs. Primaria)"    in 3
+replace coef = B[1,5] in 3
+replace low  = B[5,5] in 3
+replace high = B[6,5] in 3
+
+replace var = "Sup. univ. (vs. Primaria)"       in 4
+replace coef = B[1,6] in 4
+replace low  = B[5,6] in 4
+replace high = B[6,6] in 4
+
+replace var = "Área Urbana (vs. Rural)"         in 5
+replace coef = B[1,7] in 5
+replace low  = B[5,7] in 5
+replace high = B[6,7] in 5
+
+replace var = "Casado/Conviviente (vs. Otro)"   in 6
+replace coef = B[1,8] in 6
+replace low  = B[5,8] in 6
+replace high = B[6,8] in 6
+
+twoway (rcap low high orden, horizontal lcolor(navy) lwidth(medthick)) ///
+       (scatter orden coef, mcolor(dkorange) msymbol(O) msize(medium)), ///
+       xline(0, lcolor(gs8) lpattern(dash)) ///
+       ylabel(1 "Mujer (vs. Hombre)" 2 "Secundaria (vs. Primaria)" ///
+              3 "Sup. no univ. (vs. Primaria)" 4 "Sup. univ. (vs. Primaria)" ///
+              5 "Área Urbana (vs. Rural)" 6 "Casado/Conviviente (vs. Otro)", ///
+              angle(horizontal) labsize(small)) ///
+       yscale(reverse range(0.5 6.5)) ///
+       xlabel(-0.6(0.1)0.2, labsize(small) grid) ///
+       title("Determinantes Sociodemográficos de la Informalidad en Cusco" "(MLP con Errores Robustos, ENAHO 2024)", size(medsmall)) ///
+       xtitle("Cambio en probabilidad de informalidad (p.p. / 100)", margin(small)) ///
+       ytitle("") ///
+       legend(order(2 "Coeficiente MLP" 1 "IC 95%") rows(1) size(small)) ///
+       note("Fuente: INEI - ENAHO 2024 (svy: regress). Elaboración propia.", size(vsmall)) ///
+       graphregion(color(white) margin(l=4 r=4 t=3 b=3)) name(g_mlp_dyn, replace)
+restore
+<</dd_do>>
+
+<<dd_graph: graphname(g_mlp_dyn) replace>>
+
+**Síntesis inferencial (Unidad II):** La educación superior universitaria (**−41.68 pp**; semielasticidad **−51.16 %**; $p < 0.001$) y superior no universitaria (**−27.25 pp**; **−33.45 %**; $p < 0.001$) son los determinantes más potentes para reducir la informalidad en Cusco, seguidos por la residencia urbana (**−6.29 pp**; $p < 0.001$) y el perfil convexo en «U» de la edad. Cursar únicamente secundaria ($p = 0.165$) o estar casado/conviviente ($p = 0.400$) no reduce significativamente la probabilidad de informalidad.
+
+---
+
+## 3. Unidad III: Análisis de Series de Tiempo, Pronósticos y Backtesting (2022–2026)
+
+Para complementar el corte transversal departamental con la dinámica temporal oficial, se modela la serie trimestral en años móviles de la **Tasa de Empleo Informal Nacional (2022q4–2025q2)** reportada por el INEI en la Encuesta Permanente de Empleo Nacional (**EPEN, Informe Técnico Agosto 2025, Cuadro N° 08**), tomando como anclaje regional la tasa urbana de la ciudad de **Cusco (62.2 %, Cuadro N° 22)**.
+
+<<dd_do:nocommands>>
+quietly do "scripts/03_series_tiempo_pronostico.do"
+
+display "=== PRUEBA CONJUNTA DE ESTACIONALIDAD RESIDUAL (DUMMIES TRIMESTRALES) ==="
+display "P-valor estadístico F (i.q): " %6.4f pval_estac
+
+display "=== EVALUACIÓN FUERA DE MUESTRA / BACKTESTING (TEST: 2024q4 - 2025q2) ==="
+matlist M_eval, format(%9.4f)
+
+display "=== PROYECCIONES ECONOMÉTRICAS VS. ESCENARIO BCRP / MEF (2025q3 - 2026q4) ==="
+list period_str inf_nacional fc_holt_full fc_hw_full fc_ols_trend_full ///
+     ic_low_trend ic_high_trend bcrp_mef_base if t >= 10, noobs sep(0)
+<</dd_do>>
+
+### 3.1. Descomposición estructural (Tendencia HP y Componente Cíclico)
+
+<<dd_graph: graphname(g_descomp) replace>>
+
+### 3.2. Pronóstico dinámico y contraste con proyecciones macroeconómicas BCRP / MEF
+
+<<dd_graph: graphname(g_pronostico_final) replace>>
+
+**Interpretación económica y contraste macroeconómico (Unidad III):**
+* **Descomposición:** El filtro de Hodrick-Prescott ($\lambda = 1600$) confirma una tendencia descendente gradual de la informalidad laboral nacional (de **73.7 %** en 2022q4 a **70.7 %** en 2025q2), mientras que la prueba conjunta sobre las variables dicotómicas trimestrales confirma que la agregación en años móviles suaviza las fluctuaciones estacionales intra-anuales.
+* **Validación (*Backtesting*):** Al reservar el tramo `2024q4–2025q2` como muestra de prueba fuera de muestra, los modelos parsimoniosos de tendencia (**Holt Lineal** y **MCO con tendencia**) superan en precisión (menor **RMSE** y **MAPE**) a los métodos Naïve planos y a Holt-Winters, evitando el sobreajuste en muestras cortas.
+* **Contraste con BCRP / MEF y Cusco:** Bajo un crecimiento proyectado del PBI nacional cercano al potencial (~3.0 %–3.2 % anual según el *Reporte de Inflación* del BCRP y el *Marco Macroeconómico Multianual* del MEF), la trayectoria consistente con el escenario base macroeconómico converge hacia niveles cercanos al **69.5 %** hacia fines de 2026. No obstante, la brecha estructural frente al departamento de Cusco (**85.48 %** en ENAHO 2024; **62.2 %** en Cusco ciudad según EPEN 2025) evidencia que el crecimiento agregado por sí solo es insuficiente sin políticas regionales focalizadas.
+
+---
+
+## 4. Recomendaciones de Política Pública y Conclusiones Generales
+
+1. **Certificación técnica modular postsecundaria:** Dado que la secundaria por sí sola no reduce la informalidad ($p = 0.165$) mientras que la educación superior técnica (**−27.25 pp**) y universitaria (**−41.68 pp**) transforman el acceso a empleos formales, el Gobierno Regional de Cusco debe articular becas cortas de especialización técnica en institutos públicos vinculadas a turismo, agroindustria y servicios logísticos.
+2. **Asociatividad rural y compras públicas:** Frente a una informalidad rural del **95.25 %** en Cusco, se recomienda condicionar el acceso a fondos concursables agrarios (PROCOMPITE) y compras estatales a la formalización asociativa mediante cooperativas con RUC activo.
+3. **Protección social por ciclo de vida y servicios de cuidado:** Implementar subsidios temporales al primer empleo formal juvenil (18–29 años), esquemas de ahorro previsional flexible para independientes mayores de 50 años y redes locales de cuidado infantil para facilitar la formalización de emprendimientos liderados por mujeres.
+4. **Alcance metodológico:** Los parámetros microeconométricos expresan asociaciones condicionales robustas (validadas mediante estimación Logit) sobre un corte transversal observacional, mientras que las proyecciones temporales representan trayectorias inerciales condicionadas al cumplimiento de las metas de crecimiento del BCRP y el MEF.

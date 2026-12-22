@@ -1,0 +1,26 @@
+<h1><a href="#reporte-dinámico-informalidad-laboral-enfoque-híbrido" id="reporte-dinámico-informalidad-laboral-enfoque-híbrido">Reporte Dinámico: Informalidad Laboral (Enfoque Híbrido)</a></h1>
+<p><strong>Autores:</strong> Arce Sencia Alvaro y Almiron Ayma Luis Alberto</p>
+<p><strong>Base principal:</strong> ENAHO 2024 Cusco (<code>enaho2024_cusco_peao_clean.dta</code>, corte transversal anual)</p>
+<p><strong>Serie complementaria:</strong> INEI EPEN en año móvil (<code>2022q4–2025q2</code>) como contexto macroeconómico y pronósticos (<code>2025q3–2026q4</code>)</p>
+<h2><a href="#1-verificación-de-la-serie-temporal-complementaria" id="1-verificación-de-la-serie-temporal-complementaria">1. Verificación de la serie temporal complementaria</a></h2>
+<p>. use &ldquo;datos_clean/serie_temporal_empleo_clean.dta&rdquo;, clear</p>
+<p>. describe</p>
+<h2><a href="#contains-data-from-datos-cleanserie-temporal-empleo-cleandtaobs-11vars-10-21-dec-2026-1532" id="contains-data-from-datos-cleanserie-temporal-empleo-cleandtaobs-11vars-10-21-dec-2026-1532">Contains data from datos_clean/serie_temporal_empleo_clean.dta obs:            11<br />
+vars:            10                          21 Dec 2026 15:32</a></h2>
+<pre><code>          storage   display    value
+</code></pre>
+<h2><a href="#variable-name-type-format-label-variable-label" id="variable-name-type-format-label-variable-label">variable name   type    format     label      variable label</a></h2>
+<h2><a href="#period-str-str6-9sinf-nacional-double-100g-tasa-de-empleo-informal-nacional-pea-ocupada-año-móviltrimestre-float-tqt-float-90gq-float-90ginf-ciclo-float-90g-componente-cíclico-filtro-hpinf-tend-hp-float-90g-tendencia-estructural-filtro-hplambda1600res-estac-raw-float-90gfactor-estac-float-90ginf-desestac-float-90g" id="period-str-str6-9sinf-nacional-double-100g-tasa-de-empleo-informal-nacional-pea-ocupada-año-móviltrimestre-float-tqt-float-90gq-float-90ginf-ciclo-float-90g-componente-cíclico-filtro-hpinf-tend-hp-float-90g-tendencia-estructural-filtro-hplambda1600res-estac-raw-float-90gfactor-estac-float-90ginf-desestac-float-90g">period_str      str6    %9s<br />
+inf_nacional    double  %10.0g                Tasa de empleo informal nacional (% PEA ocupada, año móvil) trimestre       float   %tq<br />
+t               float   %9.0g<br />
+q               float   %9.0g<br />
+inf_ciclo       float   %9.0g                 Componente cíclico (Filtro HP) inf_tend_hp     float   %9.0g                 Tendencia estructural (Filtro HP, lambda=1600) res_estac_raw   float   %9.0g<br />
+factor_estac    float   %9.0g<br />
+inf_desestac    float   %9.0g</a></h2>
+<p>Sorted by: trimestre</p>
+<p>. summarize</p>
+<pre><code>Variable |        Obs        Mean    Std. Dev.       Min        Max
+</code></pre>
+<p>&mdash;&mdash;&mdash;&mdash;-+&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash; period_str |          0 inf_nacional |         11    71.73636    1.015158       70.7       73.7 trimestre |         11         256    3.316625        251        261 t |         11           6    3.316625          1         11 q |         11    2.454545     1.21356          1          4 &mdash;&mdash;&mdash;&mdash;-+&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash; inf_ciclo |         11   -9.31e-10    .3008805  -.3389928   .4961966 inf_tend_hp |         11    71.73636    .9678654   70.28548    73.2038 res_estac_~w |         11   -5.60e-07    .3008801  -.3389954    .496196 factor_estac |         11   -5.59e-07    .0927707  -.1829712   .0709167 inf_desestac |         11    71.73636    1.006449   70.67872   73.62908</p>
+<h2><a href="#2-gráficos-generados-en-el-análisis" id="2-gráficos-generados-en-el-análisis">2. Gráficos generados en el análisis</a></h2>
+<p><img src="resultados_informalidad/01_descomposicion_hp.png" alt="Descomposición HP" /></p>

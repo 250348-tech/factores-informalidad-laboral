@@ -1,0 +1,23 @@
+TERCER ENTREGABLE: ANALISIS Y PRONOSTICO DE LA TASA DE EMPLEO INFORMAL EN EL PERU
+Autores: Arce Sencia Alvaro (Cod. 250348) y Almiron Ayma Luis Alberto (Cod. 251145)
+==================================================================================
+
+1. CONTEXTO Y DATOS
+- Fuente: INEI - EPEN (2T 2025, Cuadros N° 08 y N° 22), serie en ano movil (2022q4 - 2025q2, T=11).
+- Informalidad nacional: bajo de 73.7% (2022q4) a 70.7% (2025q2).
+- Referencia regional Cusco (2T 2025): 62.2%.
+
+2. METODOLOGIA
+- Filtro Hodrick-Prescott (lambda=1600) para separar tendencia y ciclo.
+- Prueba de estacionalidad trimestral (i.q): F(3, 6) = 0.21, Prob > F = 0.8856 (sin estacionalidad marcada por ser ano movil).
+- Backtesting: train (2022q4-2024q3) y test (2024q4-2025q2), comparando Naive Plano, Naive con Deriva, Holt Lineal, Holt-Winters, MCO Tendencia+Estacionalidad y MCO Tendencia.
+- Estabilidad numerica: en tssmooth hwinters y shwinters se usaron parametros fijos (parms(0.4 0.2) y parms(0.3 0.1 0.1)) por muestra corta.
+- Contraste BCRP/MEF: escenario macroeconomico referencial (no es pronostico oficial directo de informalidad).
+
+3. RESULTADOS Y PRONOSTICO (2025q3 - 2026q4)
+- Mejor modelo en backtesting (test): Naive Plano (RMSE = 0.2160, MAE = 0.2000, MAPE = 0.2826%).
+- Tendencia lineal (T=11): caida promedio de -0.2918 puntos porcentuales por trimestre (p = 0.000, R2 = 0.9090).
+- Proyeccion a 2026q4: MCO Tendencia = 68.53% (IC 95%: 67.45% a 69.61%), Holt Lineal = 68.80%, Holt-Winters = 68.38%, Escenario Base referencial = 69.50%.
+
+4. LIMITACIONES
+- Muestra corta (11 trimestres en ano movil) y parametros fijos en suavizamiento exponencial; los pronosticos son referenciales.

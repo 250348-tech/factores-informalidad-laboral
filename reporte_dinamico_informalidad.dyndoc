@@ -1,0 +1,21 @@
+# Reporte Dinámico: Informalidad Laboral (Enfoque Híbrido)
+
+**Autores:** Arce Sencia Alvaro y Almiron Ayma Luis Alberto
+
+**Base principal:** ENAHO 2024 Cusco (`enaho2024_cusco_peao_clean.dta`, corte transversal anual)
+
+**Serie complementaria:** INEI EPEN en año móvil (`2022q4–2025q2`) como contexto macroeconómico y pronósticos (`2025q3–2026q4`)
+
+## 1. Verificación de la serie temporal complementaria
+
+<<dd_do>>
+use "datos_clean/serie_temporal_empleo_clean.dta", clear
+describe
+summarize
+<</dd_do>>
+
+## 2. Gráficos generados en el análisis
+
+![Descomposición HP](resultados_informalidad/01_descomposicion_hp.png)
+
+![Pronóstico vs. escenario BCRP/MEF](resultados_informalidad/02_pronostico_vs_bcrp_mef.png)

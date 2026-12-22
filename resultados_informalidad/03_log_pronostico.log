@@ -1,0 +1,595 @@
+----------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  C:\Users\60436\Documents\DATOS TEORIA\FACTORES DETERMINANTES DE LA IN
+> FORMALIDAD LABORAL\resultados_informalidad/03_log_pronostico.log
+  log type:  text
+ opened on:  21 Dec 2026, 15:32:22
+
+. 
+. *-------------------------------------------------------------------------------
+. * 1. INGRESO DE DATOS OFICIALES (CUADRO N° 08 - INEI EPEN 2022-2025)
+. *-------------------------------------------------------------------------------
+. input str6 period_str double inf_nacional
+
+     period_~r  inf_naci~l
+  1. "2022q4" 73.7
+  2. "2023q1" 73.1
+  3. "2023q2" 72.6
+  4. "2023q3" 72.1
+  5. "2023q4" 71.7
+  6. "2024q1" 71.4
+  7. "2024q2" 71.1
+  8. "2024q3" 71.0
+  9. "2024q4" 70.9
+ 10. "2025q1" 70.8
+ 11. "2025q2" 70.7
+ 12. end
+
+. 
+. gen trimestre = quarterly(period_str, "YQ")
+
+. format trimestre %tq
+
+. tsset trimestre, quarterly
+        time variable:  trimestre, 2022q4 to 2025q2
+                delta:  1 quarter
+
+. 
+. label variable inf_nacional "Tasa de empleo informal nacional (% PEA ocupada, añ
+> o móvil)"
+
+. 
+. scalar inf_urbana_25q2 = 65.1
+
+. scalar inf_rural_25q2  = 94.7
+
+. scalar inf_cusco_25q2  = 62.2
+
+. 
+. gen t = _n
+
+. gen q = quarter(dofq(trimestre))
+
+. 
+. *-------------------------------------------------------------------------------
+. * 2. DESCOMPOSICIÓN DE LA SERIE: FILTRO HODRICK-PRESCOTT Y ESTACIONALIDAD
+. *-------------------------------------------------------------------------------
+. tsfilter hp inf_ciclo = inf_nacional, smooth(1600) trend(inf_tend_hp)
+
+. label variable inf_tend_hp "Tendencia estructural (Filtro HP, lambda=1600)"
+
+. label variable inf_ciclo   "Componente cíclico (Filtro HP)"
+
+. 
+. * Nota metodológica: serie en año móvil (4 trimestres); la estacionalidad
+. * trimestral pura está atenuada por construcción y la muestra es corta (T=11).
+. capture noisily reg inf_nacional t i.q
+
+      Source |       SS           df       MS      Number of obs   =        11
+-------------+----------------------------------   F(4, 6)         =     16.71
+       Model |   9.4567366         4  2.36418415   Prob > F        =    0.0021
+    Residual |  .848717949         6  .141452991   R-squared       =    0.9176
+-------------+----------------------------------   Adj R-squared   =    0.8627
+       Total |  10.3054545        10  1.03054545   Root MSE        =     .3761
+
+------------------------------------------------------------------------------
+inf_nacional |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+           t |  -.2903846   .0368799    -7.87   0.000    -.3806264   -.2001428
+             |
+           q |
+          2  |  -.0096154   .3092929    -0.03   0.976    -.7664279    .7471972
+          3  |  -.2166667   .3433329    -0.63   0.551    -1.056772    .6234387
+          4  |   .0429487   .3092929     0.14   0.894    -.7138638    .7997613
+             |
+       _cons |   73.50897    .310025   237.11   0.000     72.75037    74.26758
+------------------------------------------------------------------------------
+
+. if _rc == 0 {
+.     testparm i.q
+
+ ( 1)  2.q = 0
+ ( 2)  3.q = 0
+ ( 3)  4.q = 0
+
+       F(  3,     6) =    0.21
+            Prob > F =    0.8856
+.     scalar pval_estac = r(p)
+. }
+
+. else {
+.     scalar pval_estac = .
+. }
+
+. 
+. gen res_estac_raw = inf_nacional - inf_tend_hp
+
+. bysort q: egen factor_estac = mean(res_estac_raw)
+
+. sort trimestre
+
+. gen inf_desestac = inf_nacional - factor_estac
+
+. 
+. save "datos_clean/serie_temporal_empleo_clean.dta", replace
+file datos_clean/serie_temporal_empleo_clean.dta saved
+
+. 
+. twoway (line inf_nacional trimestre, lcolor(navy) lwidth(medthick) msymbol(O) mc
+> olor(navy)) ///
+>        (line inf_tend_hp  trimestre, lcolor(cranberry) lpattern(dash) lwidth(med
+> thick)), ///
+>        title("Tasa de Empleo Informal Nacional y Tendencia HP (2022q4 - 2025q2)"
+> , size(medsmall)) ///
+>        subtitle("Serie en años móviles (% de la PEA ocupada)", size(small)) ///
+>        ytitle("Porcentaje (%)", margin(medium)) ///
+>        xtitle("Trimestre", margin(small)) ///
+>        ylabel(70(1)74, angle(horizontal) grid labsize(small)) ///
+>        xlabel(, labsize(small)) ///
+>        legend(order(1 "Observada (INEI)" 2 "Tendencia HP (lambda=1600)") pos(1) 
+> ring(0) size(small)) ///
+>        note("Fuente: INEI - EPEN (2T 2025, Cuadro N° 08). Elaboración propia.", 
+> size(vsmall)) ///
+>        graphregion(color(white) margin(l=4 r=4 t=3 b=3)) name(g_descomp, replace
+> )
+
+. 
+. graph export "resultados_informalidad/01_descomposicion_hp.png", width(1400) rep
+> lace
+(file resultados_informalidad/01_descomposicion_hp.png written in PNG format)
+
+. 
+. *-------------------------------------------------------------------------------
+. * 3. PARTICIÓN PARA BACKTESTING (TRAIN: 2022q4-2024q3 | TEST: 2024q4-2025q2)
+. *-------------------------------------------------------------------------------
+. tsappend, add(6)
+
+. replace period_str = string(year(dofq(trimestre))) + "q" + string(quarter(dofq(t
+> rimestre))) if missing(period_str)
+(6 real changes made)
+
+. replace t = _n
+(6 real changes made)
+
+. replace q = quarter(dofq(trimestre))
+(6 real changes made)
+
+. 
+. gen byte muestra_train = tin(2022q4, 2024q3)
+
+. gen byte muestra_test  = tin(2024q4, 2025q2)
+
+. gen byte muestra_full  = tin(2022q4, 2025q2)
+
+. gen byte horizonte_fc  = tin(2025q3, 2026q4)
+
+. 
+. * --- MODELO 1: Naïve Plano y Naïve con Deriva ---
+. quietly summarize inf_nacional if trimestre == tq(2024q3)
+
+. scalar y_last_train = r(mean)
+
+. 
+. quietly summarize inf_nacional if trimestre == tq(2022q4)
+
+. scalar y_first_train = r(mean)
+
+. scalar drift_train = (y_last_train - y_first_train) / (8 - 1)
+
+. 
+. gen fc_naive_bt = y_last_train if muestra_test
+(14 missing values generated)
+
+. gen fc_drift_bt = y_last_train + drift_train * (t - 8) if muestra_test
+(14 missing values generated)
+
+. 
+. * --- MODELO 2: Holt Lineal (parámetros fijos para evitar iteraciones lentas) --
+> -
+. capture noisily tssmooth hwinters fc_holt_bt = inf_nacional if muestra_train, pa
+> rms(0.4 0.2) forecast(3)
+
+Specified weights:
+                   alpha = 0.4000
+                    beta = 0.2000
+sum-of-squared residuals = .6102154 
+ root mean squared error = .2761828 
+
+. if _rc != 0 gen fc_holt_bt = .
+
+. 
+. * --- MODELO 3: Holt-Winters Estacional (parámetros fijos para evitar iteracione
+> s lentas) ---
+. capture noisily tssmooth shwinters fc_hw_bt = inf_nacional if muestra_train, par
+> ms(0.3 0.1 0.1) forecast(3)
+
+Specified weights:
+                   alpha = 0.3000
+                    beta = 0.1000
+                   gamma = 0.1000
+sum-of-squared residuals = .3833727 
+ root mean squared error = .21891   
+
+. if _rc != 0 gen fc_hw_bt = .
+
+. 
+. * --- MODELO 4A y 4B: Regresión MCO con Tendencia y Dummies ---
+. capture noisily reg inf_nacional t i.q if muestra_train
+
+      Source |       SS           df       MS      Number of obs   =         8
+-------------+----------------------------------   F(4, 3)         =     22.65
+       Model |       6.455         4     1.61375   Prob > F        =    0.0141
+    Residual |      .21375         3      .07125   R-squared       =    0.9679
+-------------+----------------------------------   Adj R-squared   =    0.9252
+       Total |     6.66875         7  .952678571   Root MSE        =    .26693
+
+------------------------------------------------------------------------------
+inf_nacional |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+           t |    -.39375   .0471865    -8.34   0.004    -.5439184   -.2435816
+             |
+           q |
+          2  |    -.00625   .2710656    -0.02   0.983    -.8689017    .8564017
+          3  |      .0875   .2831188     0.31   0.777    -.8135104    .9885104
+          4  |     .05625   .2710656     0.21   0.849    -.8064017    .9189017
+             |
+       _cons |     73.825    .266927   276.57   0.000     72.97552    74.67448
+------------------------------------------------------------------------------
+
+. if _rc == 0 {
+.     predict fc_ols_seas_bt if muestra_test
+(option xb assumed; fitted values)
+(14 missing values generated)
+. }
+
+. else {
+.     gen fc_ols_seas_bt = .
+. }
+
+. 
+. reg inf_nacional t if muestra_train
+
+      Source |       SS           df       MS      Number of obs   =         8
+-------------+----------------------------------   F(1, 6)         =    171.18
+       Model |  6.44291667         1  6.44291667   Prob > F        =    0.0000
+    Residual |  .225833333         6  .037638889   R-squared       =    0.9661
+-------------+----------------------------------   Adj R-squared   =    0.9605
+       Total |     6.66875         7  .952678571   Root MSE        =    .19401
+
+------------------------------------------------------------------------------
+inf_nacional |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+           t |  -.3916667    .029936   -13.08   0.000    -.4649174   -.3184159
+       _cons |      73.85   .1511694   488.52   0.000      73.4801     74.2199
+------------------------------------------------------------------------------
+
+. predict fc_ols_trend_bt if muestra_test
+(option xb assumed; fitted values)
+(14 missing values generated)
+
+. 
+. *-------------------------------------------------------------------------------
+. * 4. BACKTESTING Y MÉTRICAS DE PRECISIÓN (2024q4 - 2025q2)
+. *-------------------------------------------------------------------------------
+. matrix M_eval = J(6, 3, .)
+
+. matrix rownames M_eval = "1_Naive_Plano" "2_Naive_Deriva" "3_Holt_Lineal" ///
+>                          "4_Holt_Winters" "5_MCO_Tend_Estac" "6_MCO_Tendencia"
+
+. matrix colnames M_eval = "RMSE" "MAE" "MAPE_pct"
+
+. 
+. local modelos "fc_naive_bt fc_drift_bt fc_holt_bt fc_hw_bt fc_ols_seas_bt fc_ols
+> _trend_bt"
+
+. local row = 1
+
+. 
+. foreach m of local modelos {
+  2.     quietly count if !missing(`m') & muestra_test
+  3.     if r(N) > 0 {
+  4.         tempvar err sq_err abs_err ape
+  5.         gen `err'     = inf_nacional - `m' if muestra_test
+  6.         gen `sq_err'  = `err'^2 if muestra_test
+  7.         gen `abs_err' = abs(`err') if muestra_test
+  8.         gen `ape'     = (abs(`err') / inf_nacional) * 100 if muestra_test
+  9. 
+.         quietly summarize `sq_err'
+ 10.         matrix M_eval[`row', 1] = sqrt(r(mean))
+ 11. 
+.         quietly summarize `abs_err'
+ 12.         matrix M_eval[`row', 2] = r(mean)
+ 13. 
+.         quietly summarize `ape'
+ 14.         matrix M_eval[`row', 3] = r(mean)
+ 15.     }
+ 16.     local ++row
+ 17. }
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+(14 missing values generated)
+
+. 
+. matlist M_eval, format(%9.4f) title("Tabla de Evaluación Fuera de Muestra (Test:
+>  2024q4 - 2025q2)")
+
+Tabla de Evaluación Fuera de Muestra (Test: 2024q4 - 2025q2)
+
+             |      RMSE        MAE   MAPE_pct 
+-------------+---------------------------------
+1_Naive_Pl~o |    0.2160     0.2000     0.2826 
+2_Naive_De~a |    0.6172     0.5714     0.8075 
+3_Holt_Lin~l |    1.0182     0.9850     1.3917 
+4_Holt_Win~s |    0.8471     0.8084     1.1422 
+5_MCO_Tend~c |    0.9344     0.8958     1.2657 
+6_MCO_Tend~a |    0.8988     0.8667     1.2245 
+
+. 
+. *-------------------------------------------------------------------------------
+. * 5. REESTIMACIÓN MUESTRA COMPLETA (T=11) Y PRONÓSTICO (2025q3 - 2026q4)
+. *-------------------------------------------------------------------------------
+. capture noisily tssmooth hwinters fc_holt_full = inf_nacional if muestra_full, p
+> arms(0.4 0.2) forecast(6)
+
+Specified weights:
+                   alpha = 0.4000
+                    beta = 0.2000
+sum-of-squared residuals = 1.654971 
+ root mean squared error = .3878813 
+
+. if _rc != 0 gen fc_holt_full = .
+
+. 
+. capture noisily tssmooth shwinters fc_hw_full = inf_nacional if muestra_full, pa
+> rms(0.3 0.1 0.1) forecast(6)
+
+Specified weights:
+                   alpha = 0.3000
+                    beta = 0.1000
+                   gamma = 0.1000
+sum-of-squared residuals = 1.574378 
+ root mean squared error = .378319  
+
+. if _rc != 0 gen fc_hw_full = .
+
+. 
+. capture noisily reg inf_nacional t i.q if muestra_full
+
+      Source |       SS           df       MS      Number of obs   =        11
+-------------+----------------------------------   F(4, 6)         =     16.71
+       Model |   9.4567366         4  2.36418415   Prob > F        =    0.0021
+    Residual |  .848717949         6  .141452991   R-squared       =    0.9176
+-------------+----------------------------------   Adj R-squared   =    0.8627
+       Total |  10.3054545        10  1.03054545   Root MSE        =     .3761
+
+------------------------------------------------------------------------------
+inf_nacional |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+           t |  -.2903846   .0368799    -7.87   0.000    -.3806264   -.2001428
+             |
+           q |
+          2  |  -.0096154   .3092929    -0.03   0.976    -.7664279    .7471972
+          3  |  -.2166667   .3433329    -0.63   0.551    -1.056772    .6234387
+          4  |   .0429487   .3092929     0.14   0.894    -.7138638    .7997613
+             |
+       _cons |   73.50897    .310025   237.11   0.000     72.75037    74.26758
+------------------------------------------------------------------------------
+
+. if _rc == 0 {
+.     predict fc_ols_seas_full
+(option xb assumed; fitted values)
+.     predict se_ols_seas, stdp
+.     scalar rmse_ols_seas = e(rmse)
+.     gen se_fc_seas = sqrt(se_ols_seas^2 + rmse_ols_seas^2)
+.     gen ic_low_seas  = fc_ols_seas_full - invttail(e(df_r), 0.025) * se_fc_seas 
+> if horizonte_fc
+(11 missing values generated)
+.     gen ic_high_seas = fc_ols_seas_full + invttail(e(df_r), 0.025) * se_fc_seas 
+> if horizonte_fc
+(11 missing values generated)
+. }
+
+. else {
+.     gen fc_ols_seas_full = .
+.     gen ic_low_seas = .
+.     gen ic_high_seas = .
+. }
+
+. 
+. reg inf_nacional t if muestra_full
+
+      Source |       SS           df       MS      Number of obs   =        11
+-------------+----------------------------------   F(1, 9)         =     89.87
+       Model |  9.36736364         1  9.36736364   Prob > F        =    0.0000
+    Residual |  .938090909         9  .104232323   R-squared       =    0.9090
+-------------+----------------------------------   Adj R-squared   =    0.8989
+       Total |  10.3054545        10  1.03054545   Root MSE        =    .32285
+
+------------------------------------------------------------------------------
+inf_nacional |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+           t |  -.2918182   .0307826    -9.48   0.000    -.3614532   -.2221832
+       _cons |   73.48727   .2087775   351.99   0.000     73.01499    73.95956
+------------------------------------------------------------------------------
+
+. predict fc_ols_trend_full
+(option xb assumed; fitted values)
+
+. predict se_ols_trend, stdp
+
+. scalar rmse_ols_trend = e(rmse)
+
+. gen se_fc_trend = sqrt(se_ols_trend^2 + rmse_ols_trend^2)
+
+. gen ic_low_trend  = fc_ols_trend_full - invttail(e(df_r), 0.025) * se_fc_trend i
+> f horizonte_fc
+(11 missing values generated)
+
+. gen ic_high_trend = fc_ols_trend_full + invttail(e(df_r), 0.025) * se_fc_trend i
+> f horizonte_fc
+(11 missing values generated)
+
+. 
+. *-------------------------------------------------------------------------------
+. * 6. CONTRASTE CON ESCENARIO MACROECONÓMICO BCRP / MEF (2025 - 2026)
+. *-------------------------------------------------------------------------------
+. * Escenario referencial consistente con dinámica macroeconómica (no es
+. * pronóstico oficial directo de informalidad publicado por BCRP o MEF).
+. gen bcrp_mef_base = 70.7 - 0.20 * (t - 11) if t >= 11
+(10 missing values generated)
+
+. gen bcrp_mef_opt  = 70.7 - 0.30 * (t - 11) if t >= 11
+(10 missing values generated)
+
+. 
+. list period_str inf_nacional fc_holt_full fc_hw_full fc_ols_trend_full ///
+>      ic_low_trend ic_high_trend bcrp_mef_base if t >= 10, noobs sep(0)
+
+  +----------------------------------------------------------------------------+
+  | period~r | inf_na~l | fc_hol~l | fc_hw_~l | f~d_full | ic_low~d | ic_hig~d |
+  |   2025q1 |     70.8 |  70.1613 |  70.1373 | 70.56909 |        . |        . |
+  |----------------------------------------------------------------------------|
+  |                                  bcrp_m~e                                  |
+  |                                         .                                  |
+  +----------------------------------------------------------------------------+
+
+  +----------------------------------------------------------------------------+
+  | period~r | inf_na~l | fc_hol~l | fc_hw_~l | f~d_full | ic_low~d | ic_hig~d |
+  |   2025q2 |     70.7 | 70.11144 | 69.98506 | 70.27728 |        . |        . |
+  |----------------------------------------------------------------------------|
+  |                                  bcrp_m~e                                  |
+  |                                      70.7                                  |
+  +----------------------------------------------------------------------------+
+
+  +----------------------------------------------------------------------------+
+  | period~r | inf_na~l | fc_hol~l | fc_hw_~l | f~d_full | ic_low~d | ic_hig~d |
+  |   2025q3 |        . | 70.08862 | 69.97002 | 69.98545 | 69.11571 | 70.85519 |
+  |----------------------------------------------------------------------------|
+  |                                  bcrp_m~e                                  |
+  |                                      70.5                                  |
+  +----------------------------------------------------------------------------+
+
+  +----------------------------------------------------------------------------+
+  | period~r | inf_na~l | fc_hol~l | fc_hw_~l | f~d_full | ic_low~d | ic_hig~d |
+  |   2025q4 |        . | 69.83036 | 69.65868 | 69.69363 | 68.78838 | 70.59889 |
+  |----------------------------------------------------------------------------|
+  |                                  bcrp_m~e                                  |
+  |                                      70.3                                  |
+  +----------------------------------------------------------------------------+
+
+  +----------------------------------------------------------------------------+
+  | period~r | inf_na~l | fc_hol~l | fc_hw_~l | f~d_full | ic_low~d | ic_hig~d |
+  |   2026q1 |        . | 69.57211 | 69.29328 | 69.40182 | 68.45724 | 70.34639 |
+  |----------------------------------------------------------------------------|
+  |                                  bcrp_m~e                                  |
+  |                                      70.1                                  |
+  +----------------------------------------------------------------------------+
+
+  +----------------------------------------------------------------------------+
+  | period~r | inf_na~l | fc_hol~l | fc_hw_~l | f~d_full | ic_low~d | ic_hig~d |
+  |   2026q2 |        . | 69.31386 | 68.96729 |    69.11 | 68.12276 | 70.09724 |
+  |----------------------------------------------------------------------------|
+  |                                  bcrp_m~e                                  |
+  |                                      69.9                                  |
+  +----------------------------------------------------------------------------+
+
+  +----------------------------------------------------------------------------+
+  | period~r | inf_na~l | fc_hol~l | fc_hw_~l | f~d_full | ic_low~d | ic_hig~d |
+  |   2026q3 |        . |  69.0556 | 68.68696 | 68.81818 | 67.78533 | 69.85104 |
+  |----------------------------------------------------------------------------|
+  |                                  bcrp_m~e                                  |
+  |                                      69.7                                  |
+  +----------------------------------------------------------------------------+
+
+  +----------------------------------------------------------------------------+
+  | period~r | inf_na~l | fc_hol~l | fc_hw_~l | f~d_full | ic_low~d | ic_hig~d |
+  |   2026q4 |        . | 68.79735 | 68.37546 | 68.52637 | 67.44534 | 69.60739 |
+  |----------------------------------------------------------------------------|
+  |                                  bcrp_m~e                                  |
+  |                                      69.5                                  |
+  +----------------------------------------------------------------------------+
+
+. 
+. export excel period_str inf_nacional inf_tend_hp inf_ciclo fc_holt_full ///
+>        fc_hw_full fc_ols_seas_full fc_ols_trend_full ic_low_trend ic_high_trend 
+> ///
+>        bcrp_mef_base bcrp_mef_opt using "resultados_informalidad/pronostico_info
+> rmalidad_peru.xlsx", ///
+>        firstrow(variables) replace
+file resultados_informalidad/pronostico_informalidad_peru.xlsx saved
+
+. 
+. *-------------------------------------------------------------------------------
+. * 7. GRÁFICO FINAL COMPARATIVO (SERIES DE TIEMPO VS. BCRP/MEF Y CUSCO)
+. *-------------------------------------------------------------------------------
+. local x_cusco = tq(2023q1)
+
+. 
+. twoway (rarea ic_low_trend ic_high_trend trimestre if horizonte_fc, color(gs14))
+>  ///
+>        (line inf_nacional trimestre if muestra_full, lcolor(navy) lwidth(medthic
+> k) msymbol(O) mcolor(navy)) ///
+>        (line fc_holt_full trimestre if t >= 11, lcolor(cranberry) lpattern(dash)
+>  lwidth(medthick)) ///
+>        (line fc_hw_full   trimestre if t >= 11, lcolor(forest_green) lpattern(sh
+> ortdash) lwidth(medthick)) ///
+>        (line fc_ols_trend_full trimestre if t >= 11, lcolor(dkorange) lpattern(l
+> ongdash) lwidth(medthick)) ///
+>        (line bcrp_mef_base trimestre if t >= 11, lcolor(purple) lpattern(dot) lw
+> idth(thick)), ///
+>        yline(62.2, lcolor(teal) lpattern(dash_dot)) ///
+>        text(62.9 `x_cusco' "Referencia Cusco 2T-2025: 62.2% (Cuadro N° 22)", pla
+> ce(e) size(vsmall) color(teal)) ///
+>        title("Pronóstico de la Tasa de Empleo Informal en Perú (2025q3 - 2026q4)
+> ", size(medsmall)) ///
+>        subtitle("Comparación econométrica vs. escenario macroeconómico BCRP / ME
+> F", size(small)) ///
+>        ytitle("Tasa de empleo informal (%)", margin(medium)) ///
+>        xtitle("Trimestre", margin(small)) ///
+>        ylabel(60(2)75, angle(horizontal) grid labsize(small)) ///
+>        xlabel(, labsize(small)) ///
+>        legend(order(2 "INEI Observado (2022q4-2025q2)" ///
+>                     3 "Holt Lineal" ///
+>                     4 "Holt-Winters" ///
+>                     5 "MCO Tendencia" ///
+>                     6 "Consistente BCRP/MEF (Base)" ///
+>                     1 "IC 95% (MCO)") rows(2) size(vsmall)) ///
+>        note("Fuente: INEI - EPEN (Ago. 2025, Cuadros N° 08 y N° 22), BCRP y MEF.
+>  Elaboración propia.", size(vsmall)) ///
+>        graphregion(color(white) margin(l=4 r=4 t=3 b=3)) name(g_pronostico_final
+> , replace)
+
+. 
+. graph export "resultados_informalidad/02_pronostico_vs_bcrp_mef.png", width(1400
+> ) replace
+(file resultados_informalidad/02_pronostico_vs_bcrp_mef.png written in PNG format)
+
+. 
+. log close
+      name:  <unnamed>
+       log:  C:\Users\60436\Documents\DATOS TEORIA\FACTORES DETERMINANTES DE LA IN
+> FORMALIDAD LABORAL\resultados_informalidad/03_log_pronostico.log
+  log type:  text
+ closed on:  21 Dec 2026, 15:32:25
+----------------------------------------------------------------------------------
